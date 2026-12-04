@@ -28,6 +28,7 @@ import MobileBottomNav from '../components/MobileBottomNav';
 import { upsertRsvpForMany, namesList, statusLabel } from '../utils/rsvp';
 import VacationPeriodsManager from '../components/family/VacationPeriodsManager';
 import PrivateTrainingBadge from '../components/family/PrivateTrainingBadge';
+import GuestInviteBanner from '../components/family/GuestInviteBanner';
 import DevelopmentPassportCard from '../components/player/DevelopmentPassportCard';
 import PersonalPlanCard from '../components/player/PersonalPlanCard';
 import DrillMinutesStepper from '../components/player/DrillMinutesStepper';
@@ -1717,6 +1718,7 @@ const ParentDashboard = () => {
             <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 pb-24 md:pb-8">
                 {/* Title sponsor "presented by" strip — renders nothing until a sponsor exists */}
                 <SponsorSlot tier="title" placement="parent_dashboard" className="mb-4" />
+                <GuestInviteBanner />
                 {currentView !== 'live' && <LiveGameBanner onOpen={() => setCurrentView('live')} />}
                 <Suspense fallback={<ViewLoader />}>
                     {renderView()}

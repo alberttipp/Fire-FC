@@ -11,6 +11,13 @@ import { UserPlus, X, Search } from 'lucide-react';
 const CAP = 16;
 const initials = (f, l) => `${(f || '?')[0] || ''}${(l || '')[0] || ''}`.toUpperCase();
 const rsvpLabel = { going: 'Going', not_going: 'Out', maybe: 'Maybe', vacation: 'Vacation' };
+// Invite lifecycle (family responds; unanswered auto-expires server-side).
+const statusMeta = {
+    pending:  { label: '⏳ Awaiting reply', cls: 'bg-amber-500/20 text-amber-300' },
+    accepted: { label: '✅ In',             cls: 'bg-green-500/20 text-green-300' },
+    declined: { label: "❌ Can't make it",  cls: 'bg-red-500/20 text-red-300' },
+    expired:  { label: '⌛ Expired',        cls: 'bg-white/10 text-gray-400' },
+};
 
 const EventGuestInvite = ({ eventId, teamId }) => {
     const toast = useToast();
@@ -36,7 +43,10 @@ const EventGuestInvite = ({ eventId, teamId }) => {
 
     useEffect(() => { load(); }, [load]);
 
-    const total = rosterCount + guests.length;
+    // Only guests still in play (awaiting reply or in) hold a roster spot;
+    // declined/expired free it — mirrors the server cap in invite_event_guest.
+    const activeGuests = guests.filter((g) => !g.status || g.status === 'pending' || g.status === 'accepted');
+    const total = rosterCount + activeGuests.length;
     const canInvite = total < CAP;
 
     const openPicker = async () => {
@@ -94,9 +104,14 @@ const EventGuestInvite = ({ eventId, teamId }) => {
                                         {initials(g.first_name, g.last_name)}
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-2 flex-wrap">
                                             <span className="text-white text-sm truncate">{g.first_name} {g.last_name || ''}</span>
                                             <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-brand-gold/20 text-brand-gold tracking-wider">Guest</span>
+                                            {g.status && (
+                                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${(statusMeta[g.status] || {}).cls || 'bg-white/10 text-gray-400'}`}>
+                                                    {(statusMeta[g.status] || {}).label || g.status}
+                                                </span>
+                                            )}
                                         </div>
                                         <div className="text-gray-500 text-[11px]">
                                             {g.home_team || 'Sister team'}

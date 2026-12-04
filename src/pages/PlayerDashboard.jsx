@@ -1,5 +1,6 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import PlayerCard from '../components/player/PlayerCard';
+import GuestInviteBanner from '../components/family/GuestInviteBanner';
 import CardCustomizeModal from '../components/player/CardCustomizeModal';
 import HeroModeModal from '../components/player/HeroModeModal';
 import HeroProgress from '../components/player/HeroProgress';
@@ -628,6 +629,10 @@ const PlayerDashboard = () => {
             <div className="max-w-5xl mx-auto px-4 pt-4">
                 <SponsorSlot tier="title" placement="player_dashboard" />
                 <NetworkSponsorSlot className="mt-4 justify-center" />
+            </div>
+
+            <div className="max-w-5xl mx-auto px-4">
+                <GuestInviteBanner />
             </div>
 
             <div className="max-w-5xl mx-auto px-4 py-8 grid grid-cols-1 md:grid-cols-12 gap-8">
