@@ -24,7 +24,7 @@ const RsvpSummary = ({ eventId, teamId }) => {
 
     const load = useCallback(async () => {
         if (!eventId || !teamId) { setLoading(false); return; }
-        const [rosterRes, rsvpRes] = await Promise.all([
+        const [rosterRes, rsvpRes, guestRes] = await Promise.all([
             supabase
                 .from('player_teams')
                 .select('player_id, players!inner(id, first_name, last_name, jersey_number)')
@@ -34,10 +34,14 @@ const RsvpSummary = ({ eventId, teamId }) => {
                 .from('event_rsvps')
                 .select('status, player_id')
                 .eq('event_id', eventId),
+            // Accepted guests play in THIS game but live on a sister team, so
+            // RLS hides them from families — this security-definer fn is the
+            // only parent-safe source. Rendered distinctly (gold + GUEST).
+            supabase.rpc('list_event_accepted_guests', { p_event_id: eventId }),
         ]);
         const rsvpByPlayer = {};
         (rsvpRes.data || []).forEach(r => { rsvpByPlayer[r.player_id] = r.status; });
-        const merged = (rosterRes.data || [])
+        const rosterPlayers = (rosterRes.data || [])
             .map(r => r.players)
             .filter(Boolean)
             .map(p => ({
@@ -46,7 +50,15 @@ const RsvpSummary = ({ eventId, teamId }) => {
                     ? rsvpByPlayer[p.id]
                     : 'no_response',
             }));
-        setRoster(merged);
+        const guests = (guestRes.data || []).map(g => ({
+            id: g.player_id,
+            first_name: g.first_name,
+            last_name: g.last_name,
+            jersey_number: g.jersey_number,
+            is_guest: true,
+            status: ['going', 'not_going', 'vacation'].includes(g.rsvp_status) ? g.rsvp_status : 'going',
+        }));
+        setRoster([...rosterPlayers, ...guests]);
         setLoading(false);
     }, [eventId, teamId]);
 
@@ -128,15 +140,18 @@ const RsvpSummary = ({ eventId, teamId }) => {
         return `${p.first_name} ${last}${num}`.trim();
     };
 
+    // Guests pinned to the top of their status group ("move them up with the team").
     const sortedSection = (key) =>
         roster.filter(p => p.status === key)
-              .sort((a, b) => `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`));
+              .sort((a, b) =>
+                  (b.is_guest ? 1 : 0) - (a.is_guest ? 1 : 0) ||
+                  `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`));
 
     return (
         <div className="border-t border-white/10 pt-4 mt-4">
             <h4 className="text-white font-bold flex items-center gap-2 mb-3">
                 <Users className="w-5 h-5 text-brand-green" />
-                Attendance — {counts.going} going / {total} roster
+                Attendance — {counts.going} going / {total} players
             </h4>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                 {sections.map(({ key, label, color, bg, border }) => {
@@ -149,9 +164,14 @@ const RsvpSummary = ({ eventId, teamId }) => {
                                     <div className="text-[11px] text-gray-500 italic">—</div>
                                 ) : (
                                     items.map(p => (
-                                        <div key={p.id} className="text-xs text-gray-300">
-                                            <div className="truncate">{displayName(p)}</div>
-                                            {isStaffUser && (
+                                        <div key={p.id} className={`text-xs ${p.is_guest ? 'text-brand-gold' : 'text-gray-300'}`}>
+                                            <div className="truncate flex items-center gap-1">
+                                                <span className="truncate">{displayName(p)}</span>
+                                                {p.is_guest && (
+                                                    <span className="shrink-0 text-[8px] uppercase font-bold px-1 py-0.5 rounded bg-brand-gold/20 text-brand-gold tracking-wider">Guest</span>
+                                                )}
+                                            </div>
+                                            {isStaffUser && !p.is_guest && (
                                                 <StaffControls
                                                     current={p.status}
                                                     disabled={pendingId === p.id}
