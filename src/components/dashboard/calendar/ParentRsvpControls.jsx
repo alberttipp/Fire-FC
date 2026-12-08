@@ -20,7 +20,7 @@ import RsvpButtons from './RsvpButtons';
 // child is independent — mirrors RsvpSummary.setStatusFor. RLS ("Guardians or
 // team staff can write RSVPs") still gates the write. Returns null for staff
 // (resolveWritablePlayers gives them []) and for unlinked accounts.
-const ParentRsvpControls = ({ eventId, teamId }) => {
+const ParentRsvpControls = ({ eventId, teamId, eventType }) => {
     const { user, profile } = useAuth();
     const toast = useToast();
     const [players, setPlayers] = useState([]); // [{ id, first_name, last_name, status }]
@@ -39,7 +39,7 @@ const ParentRsvpControls = ({ eventId, teamId }) => {
         const [teamRes, rsvpRes] = await Promise.all([
             supabase
                 .from('player_teams')
-                .select('player_id')
+                .select('player_id, players!inner(practice_only)')
                 .eq('team_id', teamId)
                 .eq('status', 'active')
                 .in('player_id', ids),
@@ -49,7 +49,12 @@ const ParentRsvpControls = ({ eventId, teamId }) => {
                 .eq('event_id', eventId)
                 .in('player_id', ids),
         ]);
-        const onTeam = new Set((teamRes.data || []).map(r => r.player_id));
+        // Practice-only kids can't be RSVP'd for GAMES — don't prompt their parent.
+        const onTeam = new Set(
+            (teamRes.data || [])
+                .filter(r => eventType !== 'game' || !r.players?.practice_only)
+                .map(r => r.player_id),
+        );
         const statusByPlayer = {};
         (rsvpRes.data || []).forEach(r => { statusByPlayer[r.player_id] = r.status; });
 
@@ -58,7 +63,7 @@ const ParentRsvpControls = ({ eventId, teamId }) => {
             .map(p => ({ ...p, status: statusByPlayer[p.id] || null }));
         setPlayers(rows);
         setLoading(false);
-    }, [user?.id, profile?.role, eventId, teamId]);
+    }, [user?.id, profile?.role, eventId, teamId, eventType]);
 
     useEffect(() => { load(); }, [load]);
 

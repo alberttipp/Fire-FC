@@ -253,11 +253,11 @@ const EventDetailModal = ({ event: initialEvent, onClose, onStartSession, onEven
                         kids independently. Hidden for staff (they use the
                         coach-override controls in RsvpSummary below). */}
                     {!isCoach && (
-                        <ParentRsvpControls eventId={event.id} teamId={event.team_id} />
+                        <ParentRsvpControls eventId={event.id} teamId={event.team_id} eventType={event.type} />
                     )}
 
                     {/* Attendance — visible to everyone (Byga-style). */}
-                    <RsvpSummary eventId={event.id} teamId={event.team_id} />
+                    <RsvpSummary eventId={event.id} teamId={event.team_id} eventType={event.type} />
 
                     {/* Guest call-ups — coach-only: invite a player from the sister
                         team to play in THIS game (per-game, cap 16, re-pick weekly). */}

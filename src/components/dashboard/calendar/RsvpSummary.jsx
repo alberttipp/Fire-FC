@@ -13,7 +13,7 @@ import { isStaff } from '../../../constants/roles';
 // Coach/manager users also get inline mini-buttons next to each player to
 // override the RSVP on their behalf (write-through enforced by the
 // event_rsvps RLS policy installed 2026-05-18).
-const RsvpSummary = ({ eventId, teamId }) => {
+const RsvpSummary = ({ eventId, teamId, eventType }) => {
     const { profile } = useAuth();
     const toast = useToast();
     const isStaffUser = isStaff(profile?.role);
@@ -27,7 +27,7 @@ const RsvpSummary = ({ eventId, teamId }) => {
         const [rosterRes, rsvpRes, guestRes] = await Promise.all([
             supabase
                 .from('player_teams')
-                .select('player_id, players!inner(id, first_name, last_name, jersey_number)')
+                .select('player_id, players!inner(id, first_name, last_name, jersey_number, practice_only)')
                 .eq('team_id', teamId)
                 .eq('status', 'active'),
             supabase
@@ -44,6 +44,9 @@ const RsvpSummary = ({ eventId, teamId }) => {
         const rosterPlayers = (rosterRes.data || [])
             .map(r => r.players)
             .filter(Boolean)
+            // Practice-only players (e.g. a kid kept on the practice list but not
+            // eligible for games) are hidden from GAME attendance, shown for practices.
+            .filter(p => eventType !== 'game' || !p.practice_only)
             .map(p => ({
                 ...p,
                 status: ['going', 'not_going', 'vacation'].includes(rsvpByPlayer[p.id])
@@ -60,7 +63,7 @@ const RsvpSummary = ({ eventId, teamId }) => {
         }));
         setRoster([...rosterPlayers, ...guests]);
         setLoading(false);
-    }, [eventId, teamId]);
+    }, [eventId, teamId, eventType]);
 
     useEffect(() => { load(); }, [load]);
 

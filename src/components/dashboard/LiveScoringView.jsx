@@ -70,9 +70,11 @@ const LiveScoringView = () => {
     const fetchRoster = async () => {
         const { data } = await supabase
             .from('player_teams')
-            .select('players!inner(id, first_name, last_name, jersey_number, avatar_url)')
+            .select('players!inner(id, first_name, last_name, jersey_number, avatar_url, practice_only)')
             .eq('team_id', teamId).eq('status', 'active');
         const rows = (data || []).map(r => r.players).filter(Boolean)
+            // Practice-only players don't play games, so keep them off the scorer roster.
+            .filter(p => !p.practice_only)
             .sort((a, b) => (a.jersey_number ?? 999) - (b.jersey_number ?? 999));
         setRoster(rows);
     };
